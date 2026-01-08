@@ -14,15 +14,21 @@ const ensureFn = (fn, name) =>
   typeof fn === 'function'
     ? fn
     : (req, res, next) => {
-        console.error(`[tenantRoutes] ${name} NO es función`, fn);
-        return res.status(500).json({ error: `${name} no es función` });
-      };
+      console.error(`[tenantRoutes] ${name} NO es función`, fn);
+      return res.status(500).json({ error: `${name} no es función` });
+    };
 
 // POST /api/tenants - Crear un nuevo tenant (protegido)
 router.post('/', ensureFn(requireAuth, 'requireAuth'), ensureFn(tenantController.createTenant, 'createTenant'));
 
+// POST /api/tenants/bulk - Carga masiva de tenants (protegido - Super Admin idealmente)
+router.post('/bulk', ensureFn(requireAuth, 'requireAuth'), ensureFn(tenantController.bulkCreateTenants, 'bulkCreateTenants'));
+
 // GET /api/tenants?slug=... - Listar todos o uno por slug
 router.get('/', ensureFn(tenantController.getAllTenants, 'getAllTenants'));
+
+// GET /api/tenants/setup-status - Verificar estado de configuración (protegido)
+router.get('/setup-status', ensureFn(requireAuth, 'requireAuth'), ensureFn(tenantController.checkSetupStatus, 'checkSetupStatus'));
 
 // GET /api/tenants/:id - Obtener un tenant por ID
 router.get('/:id', ensureFn(tenantController.getTenantById, 'getTenantById'));

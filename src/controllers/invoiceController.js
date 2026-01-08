@@ -100,8 +100,18 @@ const createInvoice = async (req, res) => {
         // PASO C: ENVÍO A DIAN (Genera XML, CUFE y envía)
         // ------------------------------------------------------------------
         // Preparar datos para el servicio DIAN
+        // Lógica de Consecutivo:
+        // Si es Habilitación (2), forzar rango 990000000 - 995000000
+        let consecutivoFinal = invoiceNumber.replace(/\D/g, '') || Date.now().toString().slice(-9);
+
+        if (process.env.DIAN_AMBIENTE === '2') {
+            const randomTest = Math.floor(Math.random() * 5000) + 1;
+            consecutivoFinal = (990000000 + randomTest).toString();
+            console.log(`🧪 [HABILITACION] Forzando Consecutivo Test: ${consecutivoFinal}`);
+        }
+
         const dianInvoiceData = {
-            consecutivo: invoiceNumber.replace(/\D/g, '') || Date.now().toString().slice(-9),
+            consecutivo: consecutivoFinal,
             subtotal: subtotal,
             taxAmount: taxAmount,
             discountAmount: discountAmount,
@@ -111,21 +121,22 @@ const createInvoice = async (req, res) => {
             notes: notes || '',
             dueDate: date || null,
             client: {
-                name: clientName,
+                name: clientName || 'CONSUMIDOR FINAL',
                 idNumber: dbClientNit || dbClientId || '222222222222',
                 docType: clientDocType === 'NIT' ? '31' : '13',
-                email: email || '',
-                direccion: 'Sin dirección',
-                ciudad: 'Bogotá',
-                departamento: 'Bogotá D.C.',
-                codigoMunicipio: '11001',
-                codigoDepartamento: '11',
-                tipoPersona: clientDocType === 'NIT' ? '1' : '2'
+                email: email || 'usuario@sinemail.com', // Email obligatorio en prod
+                direccion: req.body.clientAddress || 'Calle 123 # 45-67', // Fallback seguro
+                ciudad: req.body.clientCity || 'Bogotá',
+                departamento: req.body.clientDepartment || 'Bogotá D.C.',
+                codigoMunicipio: req.body.clientCityCode || '11001',
+                codigoDepartamento: req.body.clientDepCode || '11',
+                tipoPersona: clientDocType === 'NIT' ? '1' : '2',
+                telefono: req.body.clientPhone || '3000000000'
             },
             items: processedItems.map(item => ({
                 item: item.item,
-                description: item.description || item.item,
-                reference: item.reference || '',
+                description: item.description || item.item || 'Producto sin descripción',
+                reference: item.reference || 'REF-GEN',
                 quantity: Number(item.quantity),
                 unitPrice: Number(item.unitPrice),
                 lineBase: item.lineBase,
@@ -153,6 +164,11 @@ const createInvoice = async (req, res) => {
         // ------------------------------------------------------------------
         // PASO D: Insertar Cabecera (Invoices) - ✅ CON CAMPOS NUEVOS
         // ------------------------------------------------------------------
+        // Calcular fechas para BD
+        const now = new Date();
+        const dateIssue = now.toISOString().split('T')[0];
+        const timeIssue = now.toTimeString().split(' ')[0];
+
         const insertHeaderQuery = `
             INSERT INTO invoices (
                 tenant_id,

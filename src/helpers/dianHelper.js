@@ -134,7 +134,7 @@ const buildInvoiceXML = (invoiceData, cufe) => {
     const software = DIAN_CONFIG.SOFTWARE;
 
     // Código de seguridad del software
-    const softwareSecurityCode = generateSoftwareSecurityCode(software.ID, software.PIN, invoiceNumber);
+    const softwareSecurityCode = invoiceData.softwareSecurityCode || generateSoftwareSecurityCode(software.ID, software.PIN, invoiceNumber);
 
     // URL QR
     const qrCode = generateQRCode(cufe, invoiceNumber, date, total, emisor.NIT);
@@ -343,7 +343,7 @@ const buildInvoiceXML = (invoiceData, cufe) => {
             <cbc:TaxableAmount currencyID="COP">${subtotal.toFixed(2)}</cbc:TaxableAmount>
             <cbc:TaxAmount currencyID="COP">${taxAmount.toFixed(2)}</cbc:TaxAmount>
             <cac:TaxCategory>
-                <cbc:Percent>19.00</cbc:Percent>
+                <cbc:Percent>${(subtotal > 0 ? ((taxAmount / subtotal) * 100) : 0).toFixed(2)}</cbc:Percent>
                 <cac:TaxScheme>
                     <cbc:ID>01</cbc:ID>
                     <cbc:Name>IVA</cbc:Name>

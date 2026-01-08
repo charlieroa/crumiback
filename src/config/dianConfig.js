@@ -1,5 +1,5 @@
 // src/config/dianConfig.js
-// Configuración para Facturación Electrónica DIAN Colombia
+// Configuración para Facturación Electrónica DIAN Colombia - LIVE
 
 require('dotenv').config();
 
@@ -29,22 +29,24 @@ const DIAN_CONFIG = {
     // DATOS DEL SOFTWARE (Set de Pruebas DIAN - CRUMI S.A.S)
     // ============================================
     SOFTWARE: {
-        ID: process.env.DIAN_SOFTWARE_ID || '3e633a21-86c8-4646-ba4d-b11ddb1446',
-        PIN: process.env.DIAN_PIN || '10223',
-        CLAVE_TECNICA: process.env.DIAN_CLAVE_TECNICA || 'fc8eac422eba16e22ffd8c6f94b3f40a6',
-        TEST_SET_ID: process.env.DIAN_TEST_SET_ID || 'fa15741c-1c8e-49bf-a88a-faad32c90a9f'
+        ID: process.env.DIAN_SOFTWARE_ID || '2e596e42-daf8-48ef-83d8-b6e9d02c090e',
+        PIN: process.env.DIAN_PIN || '10226',
+        // Clave Válida (Producción 1001-5000) - HARDCODED to bypass .env
+        CLAVE_TECNICA: '85cfe5435c77853e84caaa79e14216a9c68c21',
+        TEST_SET_ID: process.env.DIAN_TEST_SET_ID || 'ed07049c-361b-437e-8d26-b8440959db15'
     },
 
     // ============================================
     // DATOS DE RESOLUCIÓN DE NUMERACIÓN
     // ============================================
     RESOLUCION: {
-        NUMERO: process.env.DIAN_RESOLUCION || '18760000001',
-        PREFIJO: process.env.DIAN_PREFIJO || 'SETP',
-        RANGO_DESDE: process.env.DIAN_RANGO_DESDE || '990000000',
-        RANGO_HASTA: process.env.DIAN_RANGO_HASTA || '995000000',
-        FECHA_DESDE: process.env.DIAN_FECHA_DESDE || '2019-01-19',
-        FECHA_HASTA: process.env.DIAN_FECHA_HASTA || '2030-01-19'
+        // En Producción (1) usa valores de producción. En Pruebas (2), usa valores de prueba.
+        NUMERO: (process.env.DIAN_AMBIENTE === '1') ? (process.env.DIAN_RESOLUCION || '18764104177257') : '18760000001',
+        PREFIJO: (process.env.DIAN_AMBIENTE === '1') ? (process.env.DIAN_PREFIJO || 'SET') : 'SETP',
+        RANGO_DESDE: (process.env.DIAN_AMBIENTE === '1') ? (process.env.DIAN_RANGO_DESDE || '1001') : '990000000',
+        RANGO_HASTA: (process.env.DIAN_AMBIENTE === '1') ? (process.env.DIAN_RANGO_HASTA || '5000') : '995000000',
+        FECHA_DESDE: (process.env.DIAN_AMBIENTE === '1') ? (process.env.DIAN_FECHA_DESDE || '2026-01-02') : '2019-01-19',
+        FECHA_HASTA: (process.env.DIAN_AMBIENTE === '1') ? (process.env.DIAN_FECHA_HASTA || '2028-01-02') : '2030-01-19'
     },
 
     // ============================================

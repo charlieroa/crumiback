@@ -128,6 +128,7 @@ const parseSoapResponse = async (stdout) => {
 
     try {
         const result = JSON.parse(jsonStr);
+        console.log("🔍 NET CLIENT RAW JSON:", JSON.stringify(result, null, 2)); // DEBUG
 
         // Mapear a estructura esperada por el backend original
         // El codigo antiguo esperaba: { SendTestSetAsyncResult: { ... } }
@@ -251,7 +252,9 @@ const sendInvoiceToDIAN = async (invoiceData) => {
     // Comprimir ZIP para DIAN (importante: nombre de archivo dentro del zip)
     const zipContent = await compressXMLToBase64(xmlContent, `${invoiceNumber}.xml`);
 
+    console.log(`🌍 AMBIENTE actual: "${DIAN_CONFIG.AMBIENTE}" (tipo: ${typeof DIAN_CONFIG.AMBIENTE})`);
     const method = DIAN_CONFIG.AMBIENTE === '2' ? 'SendTestSetAsync' : 'SendBillAsync';
+    console.log(`📡 Método SOAP seleccionado: ${method}`);
 
     let params = {};
     if (method === 'SendTestSetAsync') {
@@ -273,24 +276,60 @@ const sendInvoiceToDIAN = async (invoiceData) => {
     }
 
     try {
+        console.log(`📤 Enviando a DIAN: método=${method}, factura=${invoiceNumber}`);
         const result = await sendSoapRequest(method, params);
+
+        console.log('📥 Respuesta DIAN cruda:', JSON.stringify(result, null, 2));
+
+        // Extract trackId/zipKey from the response structure
+        // The .NET client returns: { SendBillAsyncResult: { ZipKey, TrackId, ... } }
+        // Or for test: { SendTestSetAsyncResult: { ZipKey, TrackId, ... } }
+        const asyncResult = result.SendBillAsyncResult || result.SendTestSetAsyncResult || {};
+        console.log('📦 asyncResult:', JSON.stringify(asyncResult, null, 2));
+
+        // Try multiple paths to find the trackId/zipKey
+        const trackId = asyncResult.ZipKey || asyncResult.TrackId || result.zipKey || result.documentKey || '';
+        console.log(`🔑 TrackId extraído: "${trackId}"`);
+
         return {
-            success: true,
+            success: result.success !== false,  // ✅ Handle both true and undefined as success
             dianResponse: result,
-            xmlPath: 'N/A' // TODO: guardar xml si se quiere
+            cufe: cufe,
+            invoiceNumber: invoiceNumber,
+            trackId: trackId,
+            zipKey: trackId,
+            xmlPath: ''
         };
     } catch (e) {
         return {
             success: false,
             error: e.message,
-            soapFault: e.response?.data
+            soapFault: e.response?.data,
+            cufe: cufe,
+            invoiceNumber: invoiceNumber
         };
     }
 };
 
 const getDocumentStatus = async (trackId) => {
-    // Implementación pendiente/simplificada
-    return { success: false, message: "Not implemented yet with new client" };
+    try {
+        console.log(`🔎 Consultando estado DIAN para TrackID: ${trackId}`);
+        // TRUCO: Pasamos el TrackID en 'contentFile' (3er arg) porque así lo programamos en C# para GetStatus
+        const params = {
+            fileName: 'status_query', // Dummy
+            contentFile: trackId
+        };
+
+        const result = await sendSoapRequest('GetStatus', params);
+        return {
+            success: result.success, // isValid en la respuesta DIAN
+            message: result.message,
+            dianResponse: result
+        };
+    } catch (e) {
+        console.error('Error consultando estado:', e);
+        return { success: false, error: e.message };
+    }
 };
 
 const getDocumentByCUFE = async (cufe) => { return { success: false }; };
@@ -335,7 +374,23 @@ const generateTestInvoice = async (consecutivo = 990000001) => {
             }
         ]
     };
-    return sendInvoiceToDIAN(testInvoiceData);
+    const result = await sendInvoiceToDIAN(testInvoiceData);
+    console.log("📥 RESPUESTA RAW .NET:", JSON.stringify(result, null, 2)); // 🔍 DEBUG COMPLETO
+    if (result.success) {
+        // Assuming result.dianResponse contains the parsed .NET response
+        const parsed = result.dianResponse.SendBillAsyncResult || result.dianResponse.SendTestSetAsyncResult;
+        return {
+            success: true,
+            message: 'Enviado a DIAN',
+            invoiceNumber: testInvoiceData.consecutivo,
+            cufe: parsed.XmlDocumentKey || 'PENDIENTE_POR_DIAN',
+            trackId: parsed.XmlDocumentKey, // En SendTestSetAsync el key suele ser el trackID
+            xmlPath: 'N/A', // Placeholder
+            dianResponse: result // DEBUG: Include full response
+        };
+    } else {
+        return result; // Return the error result directly
+    }
 };
 
 module.exports = {

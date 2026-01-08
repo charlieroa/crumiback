@@ -125,6 +125,7 @@ app.use('/api/staff-loans', staffLoanRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/quotes', quoteRoutes);
 app.use('/api/remissions', remissionRoutes);
+app.use('/api/tasks', require('./routes/taskRoutes')); // ✅ Rutas de Tareas (Kanban)
 
 // ✅ Nuevas rutas de documentos contables
 app.use('/api/debit-notes', debitNoteRoutes);
@@ -136,6 +137,8 @@ app.use('/api/dian', dianRoutes);
 
 // Ruta específica para la subida del logo
 app.post('/api/tenants/:tenantId/logo', upload.single('logo'), uploadTenantLogo);
+
+app.use('/api/columns', require('./routes/columnRoutes'));
 
 
 /* =======================================
