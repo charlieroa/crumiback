@@ -115,3 +115,74 @@ exports.deleteTask = async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 };
+
+// Get users for task assignment
+// Super Admin puede ver todos los usuarios de todos los tenants
+// Usuarios normales solo ven usuarios de su mismo tenant
+exports.getUsersForAssignment = async (req, res) => {
+    const { tenant_id, role_id } = req.user || {};
+
+    // Logs de debugging para VPS
+    console.log('[getUsersForAssignment] req.user:', JSON.stringify(req.user));
+    console.log('[getUsersForAssignment] role_id:', role_id, 'type:', typeof role_id);
+    console.log('[getUsersForAssignment] tenant_id:', tenant_id);
+
+    try {
+        let query;
+        let params = [];
+
+        // Convertir role_id a número para comparación robusta
+        const userRoleId = parseInt(role_id, 10);
+        const isSuperAdmin = userRoleId === 99;
+
+        console.log('[getUsersForAssignment] isSuperAdmin:', isSuperAdmin, 'userRoleId:', userRoleId);
+
+        if (isSuperAdmin) {
+            // Super Admin: ver todos los usuarios (activos o sin status)
+            // Incluir solo roles 3 (Empleado) y 5 (Coordinador) como se espera en el frontend
+            query = `SELECT u.id, u.first_name, u.last_name, u.email, u.role_id, u.status,
+                            t.name as tenant_name, t.id as tenant_id
+                     FROM users u
+                     LEFT JOIN tenants t ON u.tenant_id = t.id
+                     WHERE (u.status IS NULL OR u.status = 'active')
+                       AND (u.role_id = 3 OR u.role_id = 5)
+                     ORDER BY t.name NULLS LAST, u.first_name, u.last_name;`;
+        } else {
+            // Usuarios normales: solo usuarios de su tenant
+            query = `SELECT u.id, u.first_name, u.last_name, u.email, u.role_id, u.status,
+                            t.name as tenant_name, t.id as tenant_id
+                     FROM users u
+                     LEFT JOIN tenants t ON u.tenant_id = t.id
+                     WHERE u.tenant_id = $1 
+                       AND (u.status IS NULL OR u.status = 'active')
+                       AND (u.role_id = 3 OR u.role_id = 5)
+                     ORDER BY u.first_name, u.last_name;`;
+            params = [tenant_id];
+        }
+
+        console.log('[getUsersForAssignment] Query:', query);
+        console.log('[getUsersForAssignment] Params:', params);
+
+        const { rows } = await db.query(query, params);
+        
+        console.log('[getUsersForAssignment] Total usuarios encontrados:', rows.length);
+        if (rows.length > 0) {
+            console.log('[getUsersForAssignment] Primeros 3 usuarios:', rows.slice(0, 3).map(u => ({
+                id: u.id,
+                name: `${u.first_name} ${u.last_name}`,
+                role_id: u.role_id,
+                status: u.status,
+                tenant_name: u.tenant_name
+            })));
+        }
+
+        res.status(200).json(rows);
+    } catch (error) {
+        console.error('[getUsersForAssignment] Error fetching users:', error);
+        console.error('[getUsersForAssignment] Error stack:', error.stack);
+        res.status(500).json({ 
+            error: 'Internal server error',
+            message: error.message 
+        });
+    }
+};
